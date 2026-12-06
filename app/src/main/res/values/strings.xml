@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="startup_service_desc">Keeps the Kew Transit board on screen: reopens it after startup, sleep, or when the home screen is left idle.</string>
+</resources>
