@@ -16,11 +16,13 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.SystemClock
+import android.util.LruCache
 import android.view.View
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -191,6 +193,7 @@ class BoardView(context: Context) : View(context) {
         val s = min(height / W, width / H)
         c.translate((height - W * s) / 2, (width - H * s) / 2)
         c.scale(s, s)
+        textScale = s
         c.clipRect(0f, 0f, W, H)
 
         drawBackground(c, t)
@@ -228,10 +231,8 @@ class BoardView(context: Context) : View(context) {
         text(c, dateFmt.format(d), M, 166f, 30f, regular, text2)
 
         val hh = hourFmt.format(d); val mm = minFmt.format(d); val ap = ampmFmt.format(d)
-        p.typeface = bold; p.textSize = 96f
-        val wMm = p.measureText(mm); val wColon = p.measureText(":")
-        p.typeface = medium; p.textSize = 32f
-        val wAp = p.measureText(ap)
+        val wMm = measure(mm, 96f, bold); val wColon = measure(":", 96f, bold)
+        val wAp = measure(ap, 32f, medium)
         var x = W - M - wAp
         text(c, ap, x, 128f, 32f, medium, text2)
         x -= 12f + wMm
@@ -262,8 +263,7 @@ class BoardView(context: Context) : View(context) {
         if (s.list != null) {
             val label = if (stale) "Delayed · ${(now - s.updated) / 60}m old" else "Live"
             val col = if (stale) amber else live
-            p.typeface = medium; p.textSize = 26f
-            val lw = p.measureText(label)
+            val lw = measure(label, 26f, medium)
             text(c, label, right, top + 132, 26f, medium, col, Paint.Align.RIGHT)
             val dx = right - lw - 22f; val dy = top + 123f
             if (!stale) { // ripple ring
@@ -376,7 +376,7 @@ class BoardView(context: Context) : View(context) {
             val dep = timeFmt.format(Date(arr.epochSec * 1000))
             val detail = (if (arr.detail.isNotEmpty()) "${arr.detail} · $dep" else dep) + " · "
             text(c, detail, lx, cy + 36, 27f, regular, text2, alpha = alpha)
-            lx += p.measureText(detail)
+            lx += measure(detail, 27f, regular)
         }
         val fastPulse = 0.5f + 0.5f * sin(t * 2f * PI.toFloat() / 0.6f)
         when {
@@ -411,11 +411,56 @@ class BoardView(context: Context) : View(context) {
         c: Canvas, s: String, x: Float, y: Float, size: Float, tf: Typeface,
         color: Int, align: Paint.Align = Paint.Align.LEFT, alpha: Float = 1f, spacing: Float = 0f,
     ) {
-        p.typeface = tf; p.textSize = size; p.color = color; p.textAlign = align
-        p.letterSpacing = spacing
-        p.alpha = (alpha.coerceIn(0f, 1f) * Color.alpha(color)).toInt()
-        c.drawText(s, x, y, p)
-        p.letterSpacing = 0f
+        val g = glyph(s, size, tf, color, spacing)
+        val left = when (align) {
+            Paint.Align.LEFT -> x
+            Paint.Align.CENTER -> x - g.advance / 2
+            else -> x - g.advance
+        }
+        textDst.set(left + g.left, y + g.top, left + g.left + g.w, y + g.top + g.h)
+        glyphPaint.alpha = (alpha.coerceIn(0f, 1f) * Color.alpha(color)).toInt()
+        c.drawBitmap(g.bmp, null, textDst, glyphPaint)
+    }
+
+    private fun measure(s: String, size: Float, tf: Typeface, spacing: Float = 0f) =
+        glyph(s, size, tf, white, spacing).advance
+
+    // ── Text cache ──────────────────────────────────────────────────────────
+    // Each piece of text is laid out once into a bitmap and reused on every frame. Drawing text
+    // directly ~30 times a second made Android 9's text-layout code (libminikin) overflow an
+    // internal counter after a few days and abort the whole app (crash of 2026-12-10).
+    private class Glyph(val bmp: Bitmap, val advance: Float, val left: Float, val top: Float,
+                        val w: Float, val h: Float)
+
+    private var textScale = 1f
+    private val textDst = RectF()
+    private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val glyphTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glyphs = object : LruCache<String, Glyph>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Glyph) = value.bmp.byteCount
+        override fun entryRemoved(evicted: Boolean, key: String, old: Glyph, new: Glyph?) {
+            if (evicted) old.bmp.recycle()
+        }
+    }
+
+    private fun glyph(s: String, size: Float, tf: Typeface, color: Int, spacing: Float): Glyph {
+        val sc = textScale
+        val key = "$s\u0000$size\u0000${System.identityHashCode(tf)}\u0000$color\u0000$spacing\u0000$sc"
+        glyphs.get(key)?.let { return it }
+        // Rendered at screen resolution (size × board scale) so it stays as sharp as drawText.
+        val tp = glyphTextPaint
+        tp.typeface = tf; tp.textSize = size * sc; tp.letterSpacing = spacing
+        tp.color = color or 0xFF000000.toInt(); tp.textAlign = Paint.Align.LEFT
+        val adv = tp.measureText(s)
+        val fm = tp.fontMetrics
+        val pad = ceil(tp.textSize * 0.2f)
+        val bw = max(1, ceil(adv + 2 * pad).toInt())
+        val bh = max(1, ceil(fm.bottom - fm.top + 2 * pad).toInt())
+        val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).drawText(s, pad, pad - fm.top, tp)
+        val g = Glyph(bmp, adv / sc, -pad / sc, (fm.top - pad) / sc, bw / sc, bh / sc)
+        glyphs.put(key, g)
+        return g
     }
 
     companion object {

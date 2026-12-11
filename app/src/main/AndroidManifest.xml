@@ -32,7 +32,9 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+        <!-- Own process, so a crash in the board can't take the watchdog down with it. -->
         <service android:name=".StartupService"
+            android:process=":watchdog"
             android:label="Kew Transit startup"
             android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
