@@ -64,12 +64,12 @@ class BoardView(context: Context) : View(context) {
     private val busLogo = bmp(R.drawable.logo_bus)
 
     val subway = Section(Style.SUBWAY, subwayLogo, Rect(0, 0, subwayLogo.width, subwayLogo.height),
-        "To Manhattan", "Kew Gardens–Union Tpke", 3, "trains", walkMin = 9 + 2) // 9 min walk + 2 min down to the platform
+        "To Manhattan", "Jay St–MetroTech", 3, "trains", walkMin = 6)
     val lirr = Section(Style.LIRR, lirrLogo, Rect(0, 0, lirrLogo.width, lirrLogo.height),
-        "To Penn & Grand Central", "Kew Gardens", 3, "trains", walkMin = 7)
+        "To Penn & Grand Central", "Woodside", 3, "trains", walkMin = 8)
     val bus = Section(Style.BUS, busLogo,
         Rect(0, (busLogo.height * 0.505f).toInt(), busLogo.width, busLogo.height),
-        "To Fresh Meadows", "Union Tpke / Queens Blvd", 4, "buses", walkMin = 12)
+        "Eastbound on Fulton St", "Fulton St / Hoyt St", 4, "buses", walkMin = 4)
     private val layout = listOf(subway to 310f, lirr to 812f, bus to 1312f)
 
     /** Flips the picture 180° so it works whichever way the monitor is turned. */
@@ -98,8 +98,8 @@ class BoardView(context: Context) : View(context) {
 
     // Official MTA colours (from the MTA's own GTFS route data).
     private val routeColor = mapOf(
-        "E" to 0xFF0062CF.toInt(), "F" to 0xFFEB6800.toInt(),
-        "Q45" to 0xFFEE352E.toInt(), "Q46" to 0xFFEE352E.toInt(), "Q48" to 0xFF006CB7.toInt(),
+        "A" to 0xFF0062CF.toInt(), "C" to 0xFF0062CF.toInt(), "F" to 0xFFEB6800.toInt(),
+        "B25" to 0xFF006CB7.toInt(), "B26" to 0xFF006CB7.toInt(), "B38" to 0xFF006CB7.toInt(), "B52" to 0xFF006CB7.toInt(),
         Transit.PENN to 0xFF3B82F6.toInt(), Transit.GCT to 0xFFE2A93B.toInt(),
     )
     // Logos are drawn in white so they read on the dark background.
@@ -227,7 +227,7 @@ class BoardView(context: Context) : View(context) {
     // ── Header: station + date on the left, clock with a breathing colon on the right ──
     private fun drawHeader(c: Canvas, t: Float) {
         val d = Date()
-        text(c, "Kew Gardens", M, 118f, 66f, bold, white)
+        text(c, "New York City", M, 118f, 66f, bold, white)
         text(c, dateFmt.format(d), M, 166f, 30f, regular, text2)
 
         val hh = hourFmt.format(d); val mm = minFmt.format(d); val ap = ampmFmt.format(d)

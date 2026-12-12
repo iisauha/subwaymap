@@ -23,26 +23,27 @@ data class Arrival(
  * which routes. None of these feeds need an API key.
  */
 object Transit {
-    // ── Subway: Kew Gardens–Union Tpke. In MTA data "S" = toward Manhattan, "N" = toward Jamaica.
-    private const val SUBWAY_STOP = "F06S"
+    // ── Subway (demo): Jay St–MetroTech, northbound A/C/F toward Manhattan.
+    private const val SUBWAY_STOP = "A41N"
     private val SUBWAY_FEEDS = listOf(
-        "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace",  // E
+        "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace",  // A, C
         "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm", // F
     )
-    private val SUBWAY_DEST = mapOf("E" to "World Trade Center", "F" to "Manhattan")
+    private val SUBWAY_DEST = mapOf("A" to "Inwood–207 St", "C" to "168 St", "F" to "Jamaica–179 St")
 
-    // ── Bus: Union Tpke / Queens Blvd, eastbound toward Fresh Meadows.
-    private const val BUS_STOP = "504545"
+    // ── Bus (demo): Fulton St / Hoyt St, eastbound out of Downtown Brooklyn.
+    private const val BUS_STOP = "307491"
     private const val BUS_FEED = "https://gtfsrt.prod.obanyc.com/tripUpdates"
     private val BUS_DEST = mapOf(
-        "Q45" to "Fresh Meadows",
-        "Q46" to "LIJ Hospital",
-        "Q48" to "Glen Oaks",
+        "B25" to "Broadway Junction",
+        "B26" to "Ridgewood",
+        "B38" to "Ridgewood",
+        "B52" to "Ridgewood",
     )
 
-    // ── LIRR: Kew Gardens station. Westbound trains end at Penn Station or Grand Central Madison;
+    // ── LIRR (demo): Woodside station. Westbound trains end at Penn Station or Grand Central Madison;
     // the last stop listed in each live trip tells us which.
-    private const val LIRR_STOP = "107"
+    private const val LIRR_STOP = "214"
     private const val LIRR_FEED = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/lirr%2Fgtfs-lirr"
     const val PENN = "237"
     const val GCT = "349"
